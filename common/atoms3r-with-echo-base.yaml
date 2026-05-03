@@ -437,24 +437,20 @@ voice_assistant:
   on_tts_start:
     - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
     - script.execute: draw_display
-  on_tts_end:
-    # Forward the TTS audio URL to the Garage Sonos. The on_tts_end trigger
-    # fires with the audio URL bound to `x`. The device's local media_player
-    # also plays this URL, but its speaker is muted at the GPIO level
-    # (Speaker Enable switch off) so no audio comes from the AtomS3R itself.
-    # Both paths run concurrently — local plays silently, Sonos plays
-    # audibly. Display animation is driven by separate state-change triggers
-    # and works regardless of where audio plays.
-    - logger.log:
-        format: "on_tts_end FIRED, URL=%s"
-        args: ['x.c_str()']
+    # Speak the response on the Garage Sonos by delegating to an HA script.
+    # We can't forward the TTS audio URL via media_player.play_media because
+    # Sonos's audioClip path silently fails on HA's tts_proxy URLs (likely a
+    # cert or UA quirk via Nabu Casa). And we can't call tts.speak directly
+    # from here because ESPHome's homeassistant.service can only send string
+    # values, but tts.speak's `options:` (where voice goes) requires a dict.
+    # The script wraps volume_set + tts.speak with the GLaDOS voice option,
+    # taking message as a templated field. The local Echo Base still plays
+    # the FLAC silently — its speaker is muted at the GPIO level via the
+    # Speaker Enable switch.
     - homeassistant.service:
-        service: media_player.play_media
+        service: script.speak_glados_garage
         data:
-          entity_id: media_player.garage
-          media_content_id: !lambda "return x;"
-          media_content_type: music
-          announce: "true"
+          message: !lambda "return x;"
   on_end:
     # Wait a short amount of time to see if an announcement starts
     - wait_until:
