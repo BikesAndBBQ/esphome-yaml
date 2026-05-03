@@ -437,6 +437,21 @@ voice_assistant:
   on_tts_start:
     - lambda: id(voice_assistant_phase) = ${voice_assist_replying_phase_id};
     - script.execute: draw_display
+  on_tts_end:
+    # Forward the TTS audio URL to the Garage Sonos. The on_tts_end trigger
+    # fires with the audio URL bound to `x`. The device's local media_player
+    # also plays this URL, but its speaker is muted at the GPIO level
+    # (Speaker Enable switch off) so no audio comes from the AtomS3R itself.
+    # Both paths run concurrently — local plays silently, Sonos plays
+    # audibly. Display animation is driven by separate state-change triggers
+    # and works regardless of where audio plays.
+    - homeassistant.service:
+        service: media_player.play_media
+        data:
+          entity_id: media_player.garage
+          media_content_id: !lambda "return x;"
+          media_content_type: music
+          announce: "true"
   on_end:
     # Wait a short amount of time to see if an announcement starts
     - wait_until:
