@@ -409,23 +409,13 @@ micro_wake_word:
       internal: true
   vad:
   on_wake_word_detected:
-    - script.execute:
-        id: play_sound
-        priority: true
-        sound_file: !lambda return id(wake_word_triggered_sound);
-
-    - wait_until:
-        condition:
-          - media_player.is_announcing:
-        timeout: 0.5s
-    # Announcement is finished and the I2S bus is free
-    - wait_until:
-        - and:
-            - not:
-                media_player.is_announcing:
-            - not:
-                speaker.is_playing:
-
+    # LOCAL CHANGE: skip the wake-word chime and start listening immediately.
+    # Stock package plays a chime + wait_until-finished, which adds ~1s
+    # latency between wake word and listening, preventing smooth speech
+    # like "Hey GLaDOS turn on the garage lights". As a side benefit,
+    # this also fixes the brief "muted" screen flicker (caused by the
+    # chime triggering media_player.on_announcement before the VA has
+    # started). LCD listening image still appears via voice_assistant.on_listening.
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 
