@@ -520,6 +520,24 @@ globals:
     initial_value: ${voice_assist_not_ready_phase_id}
 
 
+# Drive procedural animation in the thinking_page and replying_page lambdas.
+# Each tick triggers a display redraw so the lambdas can recompute their
+# pulse value based on millis(). Only fires while in those phases — idle/
+# listening/error states stay static (and don't waste cycles on update calls).
+# 50ms = ~20fps, which is the AtomS3R display's practical refresh ceiling
+# (we've seen "display took a long time" warnings near that bound).
+interval:
+  - interval: 50ms
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(voice_assistant_phase) == ${voice_assist_thinking_phase_id} ||
+                     id(voice_assistant_phase) == ${voice_assist_replying_phase_id};
+          then:
+            - component.update: atoms3r_lcd
+
+
 lp5562:
   id: lp5562_led
   i2c_id: bsp_bus
@@ -569,12 +587,38 @@ display:
           it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_listening), ImageAlign::CENTER);
       - id: thinking_page
         lambda: |-
+          // Procedurally-drawn pulsing GLaDOS eye (cyan).
+          // Sinusoidal 0..1..0 over 2 seconds (1s up, 1s down).
+          // Driven by an interval: action that calls display.update() while
+          // phase == thinking. See the interval: block below.
           it.fill(id(thinking_color));
-          it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_thinking), ImageAlign::CENTER);
+          int cx = it.get_width() / 2;
+          int cy = it.get_height() / 2;
+          float phase = (millis() % 2000) / 2000.0f;
+          float pulse = 0.5f - 0.5f * cosf(phase * 6.2831853f);
+          auto iris = Color(
+            (uint8_t)(30 + (90 - 30) * pulse),
+            (uint8_t)(80 + (220 - 80) * pulse),
+            (uint8_t)(180 + (255 - 180) * pulse));
+          it.filled_circle(cx, cy, 45, Color(40, 40, 45));            // housing
+          it.filled_circle(cx, cy, 35, iris);                          // pulsing iris
+          it.filled_circle(cx + 4, cy - 4, 14, Color(255, 255, 255));  // pupil glint
       - id: replying_page
         lambda: |-
+          // Procedurally-drawn pulsing GLaDOS eye (green).
+          // Same shape and pulse curve as thinking, different palette.
           it.fill(id(replying_color));
-          it.image((it.get_width() / 2), (it.get_height() / 2), id(casita_replying), ImageAlign::CENTER);
+          int cx = it.get_width() / 2;
+          int cy = it.get_height() / 2;
+          float phase = (millis() % 2000) / 2000.0f;
+          float pulse = 0.5f - 0.5f * cosf(phase * 6.2831853f);
+          auto iris = Color(
+            (uint8_t)(20 + (80 - 20) * pulse),
+            (uint8_t)(100 + (240 - 100) * pulse),
+            (uint8_t)(50 + (130 - 50) * pulse));
+          it.filled_circle(cx, cy, 45, Color(40, 40, 45));
+          it.filled_circle(cx, cy, 35, iris);
+          it.filled_circle(cx + 4, cy - 4, 14, Color(255, 255, 255));
       - id: error_page
         lambda: |-
           it.fill(id(error_color));
