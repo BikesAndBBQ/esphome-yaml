@@ -445,6 +445,9 @@ voice_assistant:
     # Both paths run concurrently — local plays silently, Sonos plays
     # audibly. Display animation is driven by separate state-change triggers
     # and works regardless of where audio plays.
+    - logger.log:
+        format: "on_tts_end FIRED, URL=%s"
+        args: ['x.c_str()']
     - homeassistant.service:
         service: media_player.play_media
         data:
